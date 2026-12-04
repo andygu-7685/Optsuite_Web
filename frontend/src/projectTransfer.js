@@ -1,4 +1,6 @@
 const FORMAT = 'optsuite.project'
+const PROFILE_FORMAT = 'optsuite.microscope-profile'
+const REPORT_FORMAT = 'optsuite.characterization-report'
 const VERSION = 1
 const BUCKET = 'characterization-images'
 export const MAX_PROJECT_FILE_SIZE = 150 * 1024 * 1024
@@ -34,6 +36,9 @@ function decodeImage(image, label) {
 export function parseProject(text) {
   let document
   try { document = JSON.parse(text) } catch { throw new Error('This file is not valid JSON.') }
+  if (document?.format === PROFILE_FORMAT || document?.format === REPORT_FORMAT) {
+    throw new Error('This is a profile or report export. Import project requires a whole-project export.')
+  }
   assert(isObject(document) && document.format === FORMAT, 'This is not an OptiSuite project export.')
   assert(document.version === VERSION, `Unsupported project version: ${String(document.version)}.`)
   const project = document.project
@@ -60,6 +65,32 @@ export function parseProject(text) {
   }
 }
 
+function reportPayload(report) {
+  const { created_at, original_name, overlay_style, flipped, profile_snapshot, provenance, best_group, best_element, lp_per_mm, resolution_mm, image_width, image_height, result } = report
+  return { created_at, original_name, overlay_style, flipped, profile_snapshot: profile_snapshot || null, provenance: provenance || null, best_group, best_element, lp_per_mm, resolution_mm, image_width, image_height, result }
+}
+
+export function exportProfile(report) {
+  const snapshot = report.profile_snapshot
+  assert(snapshot?.name, 'This characterization report has no microscope profile to export.')
+  const { name, description, overlay_style, flip_setting } = snapshot
+  return {
+    format: PROFILE_FORMAT,
+    version: VERSION,
+    exported_at: new Date().toISOString(),
+    profile: { name, description: description || '', overlay_style, flip_setting },
+  }
+}
+
+export function exportCharacterizationReport(report) {
+  return {
+    format: REPORT_FORMAT,
+    version: VERSION,
+    exported_at: new Date().toISOString(),
+    report: reportPayload(report),
+  }
+}
+
 export async function exportProject(client, userId, reportId) {
   const { data: report, error } = await client.from('characterization_reports').select('*').eq('id', reportId).eq('user_id', userId).single()
   if (error) throw error
@@ -67,7 +98,7 @@ export async function exportProject(client, userId, reportId) {
   const [original, overlay] = await Promise.all([bucket.download(report.original_path), bucket.download(report.overlay_path)])
   if (original.error) throw new Error(`Could not download the original image: ${original.error.message}`)
   if (overlay.error) throw new Error(`Could not download the overlay image: ${overlay.error.message}`)
-  const { created_at, original_name, overlay_style, flipped, profile_snapshot, provenance, best_group, best_element, lp_per_mm, resolution_mm, image_width, image_height, result } = report
+  const { original_name } = report
   const originalType = original.data.type.startsWith('image/')
     ? original.data.type
     : IMAGE_TYPES[original_name.split('.').pop().toLowerCase()]
@@ -76,7 +107,7 @@ export async function exportProject(client, userId, reportId) {
     format: FORMAT,
     version: VERSION,
     exported_at: new Date().toISOString(),
-    project: { created_at, original_name, overlay_style, flipped, profile_snapshot: profile_snapshot || null, provenance: provenance || null, best_group, best_element, lp_per_mm, resolution_mm, image_width, image_height, result },
+    project: reportPayload(report),
     images: {
       original: { type: originalType, data: await encodeBlob(original.data) },
       overlay: { type: 'image/png', data: await encodeBlob(overlay.data) },

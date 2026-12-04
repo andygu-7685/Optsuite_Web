@@ -4,7 +4,7 @@ import { ArrowLeftIcon } from './Icons.jsx'
 import ThemeToggle from './ThemeToggle.jsx'
 import ContrastCharts from './ContrastCharts.jsx'
 import { overlayStyleLabel } from './overlayStyle.js'
-import { exportProject, importProject, MAX_PROJECT_FILE_SIZE, parseProject } from './projectTransfer.js'
+import { exportCharacterizationReport, exportProfile, exportProject, importProject, MAX_PROJECT_FILE_SIZE, parseProject } from './projectTransfer.js'
 import ResolutionHistory from './ResolutionHistory.jsx'
 import SelectedElementDetail from './SelectedElementDetail.jsx'
 import { supabase } from './supabaseClient.js'
@@ -21,7 +21,7 @@ function formattedNumber(value, digits = 3) {
   return Number(value).toFixed(digits)
 }
 
-function ReportDetail({ userId, selectedId, onDelete, deleting, onExport, exporting }) {
+function ReportDetail({ userId, selectedId, onDelete, deleting, onExport, exporting, exportBusy }) {
   const [detail, setDetail] = useState(null)
   const [detailLoading, setDetailLoading] = useState(true)
   const [detailError, setDetailError] = useState('')
@@ -78,7 +78,12 @@ function ReportDetail({ userId, selectedId, onDelete, deleting, onExport, export
       {detail && <div className="reports-actions">
         {images?.original && <a className="tool-button" href={images.original} download={detail.original_name}>Download original</a>}
         {images?.overlay && <a className="tool-button" href={images.overlay} download="overlay.png">Download overlay</a>}
-        <button className="tool-button" type="button" onClick={() => onExport(detail)} disabled={exporting}>{exporting ? 'Exporting…' : 'Export project'}</button>
+        <select className="reports-export-select" aria-label="Export selected project" defaultValue="" onChange={(event) => { const kind = event.target.value; event.target.value = ''; onExport(detail, kind) }} disabled={exportBusy}>
+          <option value="" disabled>{exporting ? 'Exporting…' : 'Export…'}</option>
+          <option value="profile" disabled={!detail.profile_snapshot?.name}>Profile</option>
+          <option value="report">Characterization report</option>
+          <option value="project">Whole project</option>
+        </select>
         <button className="tool-button reports-delete" type="button" onClick={() => onDelete(detail)} disabled={deleting}>{deleting ? 'Deleting…' : 'Delete project'}</button>
       </div>}
     </div>
@@ -197,24 +202,33 @@ function ReportsContent({ userId }) {
     }
   }, [userId, refreshKey, profileFilter, importedId])
 
-  async function exportSelected(report) {
+  async function exportSelected(report, kind) {
     if (transferPending) return
     setTransferPending(true)
     setExportingId(report.id)
     setTransferNotice(null)
     try {
-      const projectFile = await exportProject(supabase, userId, report.id)
-      const blob = new Blob([JSON.stringify(projectFile, null, 2)], { type: 'application/json' })
-      if (blob.size > MAX_PROJECT_FILE_SIZE) throw new Error('Project exceeds the 150 MB transfer limit.')
+      const exportFile = kind === 'profile' ? exportProfile(report)
+        : kind === 'report' ? exportCharacterizationReport(report)
+          : kind === 'project' ? await exportProject(supabase, userId, report.id)
+            : null
+      if (!exportFile) throw new Error('Choose an export type.')
+      const blob = new Blob([JSON.stringify(exportFile, null, 2)], { type: 'application/json' })
+      if (blob.size > MAX_PROJECT_FILE_SIZE) throw new Error('Export exceeds the 150 MB transfer limit.')
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
-      link.download = `${report.original_name.replace(/\.[^.]+$/, '').replace(/[^a-z0-9_-]+/gi, '-') || 'project'}.optsuite.json`
+      const name = kind === 'profile' ? report.profile_snapshot.name : report.original_name.replace(/\.[^.]+$/, '')
+      link.download = `${name.replace(/[^a-z0-9_-]+/gi, '-') || 'export'}-${kind}.optsuite.json`
       link.click()
       window.setTimeout(() => URL.revokeObjectURL(url), 60000)
-      setTransferNotice({ type: 'success', text: 'Project exported with its analysis JSON and both images.' })
+      setTransferNotice({ type: 'success', text: {
+        profile: 'Microscope profile exported as JSON.',
+        report: 'Characterization report exported as JSON.',
+        project: 'Whole project exported with its analysis and both images.',
+      }[kind] })
     } catch (error) {
-      setTransferNotice({ type: 'error', text: `Could not export project: ${error.message || 'Please try again.'}` })
+      setTransferNotice({ type: 'error', text: `Could not export: ${error.message || 'Please try again.'}` })
     } finally {
       setTransferPending(false)
       setExportingId(null)
@@ -334,7 +348,7 @@ function ReportsContent({ userId }) {
 
     <section className="reports-main" aria-label="Report details">
       {deleteError && <div className="reports-alert" role="alert">{deleteError}</div>}
-      {selectedId ? <ReportDetail key={selectedId} userId={userId} selectedId={selectedId} onDelete={deleteReport} deleting={deletingId === selectedId} onExport={exportSelected} exporting={exportingId === selectedId} /> : <div className="reports-centered reports-empty">Select a project to view it.</div>}
+      {selectedId ? <ReportDetail key={selectedId} userId={userId} selectedId={selectedId} onDelete={deleteReport} deleting={deletingId === selectedId} onExport={exportSelected} exporting={exportingId === selectedId} exportBusy={transferPending} /> : <div className="reports-centered reports-empty">Select a project to view it.</div>}
     </section>
   </main>
 }

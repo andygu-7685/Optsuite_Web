@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { importProject, parseProject } from '../src/projectTransfer.js'
+import { Buffer } from 'node:buffer'
+import { exportCharacterizationReport, exportProfile, exportProject, importProject, parseProject } from '../src/projectTransfer.js'
 
 const projectFile = {
   format: 'optsuite.project', version: 1,
@@ -25,6 +26,51 @@ test('accepts a versioned project with both images and rejects incompatible file
   assert.throws(() => parseProject('{'), /valid JSON/)
   assert.throws(() => parseProject(JSON.stringify({ ...projectFile, version: 2 })), /Unsupported project version/)
   assert.throws(() => parseProject(JSON.stringify({ ...projectFile, images: { ...projectFile.images, overlay: null } })), /Overlay image is missing/)
+})
+
+test('exports the selected profile and characterization report as distinct JSON files', () => {
+  const saved = { ...projectFile.project, id: 'account-report-id', user_id: 'account-user', original_path: 'private/original.png' }
+  const profile = exportProfile(saved)
+  assert.equal(profile.format, 'optsuite.microscope-profile')
+  assert.deepEqual(profile.profile, { name: 'Scope', description: '', overlay_style: 'classic', flip_setting: 'auto' })
+  assert.equal(profile.profile.id, undefined)
+
+  const report = exportCharacterizationReport(saved)
+  assert.equal(report.format, 'optsuite.characterization-report')
+  assert.deepEqual(report.report.result, projectFile.project.result)
+  assert.equal(report.report.original_path, undefined)
+  assert.equal(report.images, undefined)
+  assert.throws(() => parseProject(JSON.stringify(profile)), /whole-project export/)
+  assert.throws(() => parseProject(JSON.stringify(report)), /whole-project export/)
+  assert.throws(() => exportProfile({ ...saved, profile_snapshot: null }), /no microscope profile/)
+})
+
+test('whole-project export remains readable by project import', async () => {
+  const previousReader = globalThis.FileReader
+  globalThis.FileReader = class {
+    readAsDataURL(blob) {
+      blob.arrayBuffer().then((buffer) => {
+        this.result = `data:${blob.type};base64,${Buffer.from(buffer).toString('base64')}`
+        this.onload()
+      }).catch(() => this.onerror())
+    }
+  }
+  try {
+    const report = { ...projectFile.project, original_path: 'user/report/original.png', overlay_path: 'user/report/overlay.png' }
+    const query = { select: () => query, eq: () => query, single: async () => ({ data: report, error: null }) }
+    const client = {
+      from: () => query,
+      storage: { from: () => ({ download: async (path) => ({ data: new Blob([Uint8Array.from(path.includes('overlay') ? [4, 5, 6] : [1, 2, 3])], { type: 'image/png' }), error: null }) }) },
+    }
+    const exported = await exportProject(client, 'user', 'report')
+    assert.equal(exported.format, 'optsuite.project')
+    const parsed = parseProject(JSON.stringify(exported))
+    assert.deepEqual(parsed.project, projectFile.project)
+    assert.equal(parsed.original.size, 3)
+    assert.equal(parsed.overlay.size, 3)
+  } finally {
+    globalThis.FileReader = previousReader
+  }
 })
 
 test('imports into the current account with new IDs and preserved project data', async () => {
