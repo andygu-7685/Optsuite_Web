@@ -36,8 +36,8 @@ const tools = [
     icon: <ProfilesIcon />,
   },
   {
-    name: 'Reports in your account',
-    description: 'Sign in to keep every analysis online and compare results over time.',
+    name: 'Projects in your account',
+    description: 'Sign in to keep each analysis online, export it, or import it into another account.',
     href: '#/reports',
     icon: <ReportsIcon />,
   },

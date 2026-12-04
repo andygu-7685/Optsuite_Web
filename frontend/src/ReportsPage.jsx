@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import AccountControls from './AccountControls.jsx'
 import ContrastCharts from './ContrastCharts.jsx'
 import { overlayStyleLabel } from './overlayStyle.js'
+import { exportProject, importProject, MAX_PROJECT_FILE_SIZE, parseProject } from './projectTransfer.js'
+import ResolutionHistory from './ResolutionHistory.jsx'
+import SelectedElementDetail from './SelectedElementDetail.jsx'
 import { supabase } from './supabaseClient.js'
 import './ReportsPage.css'
 
@@ -16,7 +19,7 @@ function formattedNumber(value, digits = 3) {
   return Number(value).toFixed(digits)
 }
 
-function ReportDetail({ userId, selectedId, onDelete, deleting }) {
+function ReportDetail({ userId, selectedId, onDelete, deleting, onExport, exporting }) {
   const [detail, setDetail] = useState(null)
   const [detailLoading, setDetailLoading] = useState(true)
   const [detailError, setDetailError] = useState('')
@@ -73,7 +76,8 @@ function ReportDetail({ userId, selectedId, onDelete, deleting }) {
       {detail && <div className="reports-actions">
         {images?.original && <a className="tool-button" href={images.original} download={detail.original_name}>Download original</a>}
         {images?.overlay && <a className="tool-button" href={images.overlay} download="overlay.png">Download overlay</a>}
-        <button className="tool-button reports-delete" type="button" onClick={() => onDelete(detail)} disabled={deleting}>{deleting ? 'Deleting…' : 'Delete report'}</button>
+        <button className="tool-button" type="button" onClick={() => onExport(detail)} disabled={exporting}>{exporting ? 'Exporting…' : 'Export project'}</button>
+        <button className="tool-button reports-delete" type="button" onClick={() => onDelete(detail)} disabled={deleting}>{deleting ? 'Deleting…' : 'Delete project'}</button>
       </div>}
     </div>
     {detailError && <div className="reports-alert" role="alert">{detailError}</div>}
@@ -102,6 +106,8 @@ function ReportDetail({ userId, selectedId, onDelete, deleting }) {
           <div><dt>Scanline overlay</dt><dd>{overlayStyleLabel(detail.overlay_style)}</dd></div>
           <div><dt>Image flipped</dt><dd>{detail.flipped === null ? 'Auto' : detail.flipped ? 'Yes' : 'No'}</dd></div>
         </dl>
+        <SelectedElementDetail elements={detail.result?.elements} best={{ group: detail.best_group, element: detail.best_element }} />
+        {detail.profile_id && <ResolutionHistory userId={userId} profileId={detail.profile_id} selectedId={selectedId} />}
         {detail.profile_snapshot && <>
           <h3>Profile at analysis</h3>
           <dl className="reports-facts">
@@ -136,13 +142,19 @@ function ReportsContent({ userId }) {
   const [profiles, setProfiles] = useState([])
   const [profileFilter, setProfileFilter] = useState('all')
   const listRequestRef = useRef(null)
+  const importInputRef = useRef(null)
+  const [transferPending, setTransferPending] = useState(false)
+  const [transferNotice, setTransferNotice] = useState(null)
+  const [exportingId, setExportingId] = useState(null)
+  const [importedId, setImportedId] = useState(null)
+  const [pageOffset, setPageOffset] = useState(0)
 
   useEffect(() => {
     let active = true
     supabase.from('microscope_profiles').select('id,name').eq('user_id', userId).order('name')
       .then(({ data }) => { if (active) setProfiles(data || []) })
     return () => { active = false }
-  }, [userId])
+  }, [userId, refreshKey])
 
   useEffect(() => {
     const request = { active: true }
@@ -160,8 +172,19 @@ function ReportsContent({ userId }) {
       if (!request.active) return
       if (error) setListError(error.message)
       else {
-        setReports(data || [])
-        setSelectedId(data?.[0]?.id || null)
+        let visible = data || []
+        if (importedId && !visible.some((report) => report.id === importedId)) {
+          const imported = await supabase.from('characterization_reports')
+            .select('id,created_at,original_name,best_group,best_element,lp_per_mm,profile_snapshot')
+            .eq('id', importedId).eq('user_id', userId).single()
+          if (!request.active) return
+          if (!imported.error) {
+            visible = [imported.data, ...visible]
+          }
+        }
+        setPageOffset((data || []).length)
+        setReports(visible)
+        setSelectedId((current) => visible.some((report) => report.id === importedId) ? importedId : visible.some((report) => report.id === current) ? current : visible[0]?.id || null)
         setHasMore((data || []).length === PAGE_SIZE)
       }
       setListLoading(false)
@@ -170,11 +193,58 @@ function ReportsContent({ userId }) {
     return () => {
       request.active = false
     }
-  }, [userId, refreshKey, profileFilter])
+  }, [userId, refreshKey, profileFilter, importedId])
+
+  async function exportSelected(report) {
+    if (transferPending) return
+    setTransferPending(true)
+    setExportingId(report.id)
+    setTransferNotice(null)
+    try {
+      const projectFile = await exportProject(supabase, userId, report.id)
+      const blob = new Blob([JSON.stringify(projectFile, null, 2)], { type: 'application/json' })
+      if (blob.size > MAX_PROJECT_FILE_SIZE) throw new Error('Project exceeds the 150 MB transfer limit.')
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `${report.original_name.replace(/\.[^.]+$/, '').replace(/[^a-z0-9_-]+/gi, '-') || 'project'}.optsuite.json`
+      link.click()
+      window.setTimeout(() => URL.revokeObjectURL(url), 60000)
+      setTransferNotice({ type: 'success', text: 'Project exported with its analysis JSON and both images.' })
+    } catch (error) {
+      setTransferNotice({ type: 'error', text: `Could not export project: ${error.message || 'Please try again.'}` })
+    } finally {
+      setTransferPending(false)
+      setExportingId(null)
+    }
+  }
+
+  async function importSelected(file) {
+    if (!file || transferPending) return
+    setTransferPending(true)
+    setTransferNotice(null)
+    try {
+      if (file.size > MAX_PROJECT_FILE_SIZE) throw new Error('Project file is too large (150 MB maximum).')
+      const parsed = parseProject(await file.text())
+      const id = await importProject(supabase, userId, parsed)
+      setImportedId(id)
+      setProfileFilter('all')
+      setReports([])
+      setSelectedId(id)
+      setListLoading(true)
+      setRefreshKey((value) => value + 1)
+      setTransferNotice({ type: 'success', text: 'Project imported. Its data and images are now in My projects.' })
+    } catch (error) {
+      setTransferNotice({ type: 'error', text: `Could not import project: ${error.message || 'Please try again.'}` })
+    } finally {
+      setTransferPending(false)
+    }
+  }
 
   async function loadMore() {
     if (listLoading || !hasMore) return
     const request = listRequestRef.current
+    const offset = pageOffset
     setListLoading(true)
     setListError('')
     let query = supabase
@@ -183,13 +253,14 @@ function ReportsContent({ userId }) {
       .eq('user_id', userId)
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })
-      .range(reports.length, reports.length + PAGE_SIZE - 1)
+      .range(offset, offset + PAGE_SIZE - 1)
     if (profileFilter !== 'all') query = profileFilter === 'unassigned' ? query.is('profile_id', null) : query.eq('profile_id', profileFilter)
     const { data, error } = await query
     if (!request?.active) return
     if (error) setListError(error.message)
     else {
-      setReports((current) => [...current, ...(data || [])])
+      setReports((current) => [...current, ...(data || []).filter((report) => !current.some((item) => item.id === report.id))])
+      setPageOffset(offset + (data || []).length)
       setHasMore((data || []).length === PAGE_SIZE)
     }
     setListLoading(false)
@@ -233,16 +304,21 @@ function ReportsContent({ userId }) {
   }
 
   return <main className="reports-layout">
-    <aside className="reports-sidebar" aria-label="Saved reports">
-      <div className="reports-sidebar-heading"><h1>Saved reports</h1><span>{reports.length}{hasMore ? '+' : ''}</span></div>
-      <select className="reports-filter" aria-label="Filter reports by microscope" value={profileFilter} onChange={(event) => { setProfileFilter(event.target.value); setReports([]); setSelectedId(null); setListLoading(true); setListError('') }}>
+    <aside className="reports-sidebar" aria-label="Saved projects">
+      <div className="reports-sidebar-heading"><h1>My projects</h1><span>{reports.length}{hasMore ? '+' : ''}</span></div>
+      <div className="reports-import-actions">
+        <input ref={importInputRef} className="visually-hidden" type="file" accept=".json,.optsuite.json,application/json" onChange={(event) => { importSelected(event.target.files?.[0]); event.target.value = '' }} />
+        <button className="tool-button" type="button" onClick={() => importInputRef.current?.click()} disabled={transferPending}>{transferPending && !exportingId ? 'Importing…' : 'Import project'}</button>
+      </div>
+      {transferNotice && <div className={`reports-transfer-notice ${transferNotice.type}`} role={transferNotice.type === 'error' ? 'alert' : 'status'}>{transferNotice.text}</div>}
+      <select className="reports-filter" aria-label="Filter reports by microscope" value={profileFilter} onChange={(event) => { setImportedId(null); setProfileFilter(event.target.value); setReports([]); setSelectedId(null); setListLoading(true); setListError('') }}>
         <option value="all">All microscopes</option>
         {profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}</option>)}
         <option value="unassigned">Older unassigned reports</option>
       </select>
       {listError && <div className="reports-alert" role="alert">Could not load reports: {listError}<button type="button" onClick={retry}>Retry</button></div>}
       {listLoading && reports.length === 0 && <p className="reports-muted">Loading reports…</p>}
-      {!listLoading && !listError && reports.length === 0 && <p className="reports-muted">No saved reports yet. Analyze an image in the workspace and choose Save report.</p>}
+      {!listLoading && !listError && reports.length === 0 && <p className="reports-muted">No projects yet. Import a project, or analyze an image in the workspace and choose Save project.</p>}
       <div className="reports-list">
         {reports.map((report) => <button key={report.id} className={`reports-list-item ${report.id === selectedId ? 'selected' : ''}`} type="button" aria-pressed={report.id === selectedId} onClick={() => setSelectedId(report.id)}>
           <strong title={report.original_name}>{report.original_name}</strong>
@@ -256,7 +332,7 @@ function ReportsContent({ userId }) {
 
     <section className="reports-main" aria-label="Report details">
       {deleteError && <div className="reports-alert" role="alert">{deleteError}</div>}
-      {selectedId ? <ReportDetail key={selectedId} userId={userId} selectedId={selectedId} onDelete={deleteReport} deleting={deletingId === selectedId} /> : <div className="reports-centered reports-empty">Select a report to view it.</div>}
+      {selectedId ? <ReportDetail key={selectedId} userId={userId} selectedId={selectedId} onDelete={deleteReport} deleting={deletingId === selectedId} onExport={exportSelected} exporting={exportingId === selectedId} /> : <div className="reports-centered reports-empty">Select a project to view it.</div>}
     </section>
   </main>
 }
@@ -268,12 +344,12 @@ export default function ReportsPage({ session, sessionLoading }) {
       <div className="brand">OptiSuite Web</div>
       <span className="toolbar-divider" />
       <a className="tool-button" href="#/analysis">← Workspace</a>
-      <strong className="reports-toolbar-title">My reports</strong>
+      <strong className="reports-toolbar-title">My projects</strong>
       <div className="toolbar-spacer" />
       <AccountControls session={session} sessionLoading={sessionLoading} />
     </header>
     {sessionLoading ? <div className="reports-centered">Loading account…</div> : userId ? (
       <ReportsContent key={userId} userId={userId} />
-    ) : <div className="reports-centered"><h1>My reports</h1><p>Sign in to view your saved characterization reports.</p></div>}
+    ) : <div className="reports-centered"><h1>My projects</h1><p>Sign in to view your saved projects.</p></div>}
   </div>
 }

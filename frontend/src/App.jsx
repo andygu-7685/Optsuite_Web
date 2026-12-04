@@ -8,6 +8,7 @@ import { customOverlayStyle, overlayStyleLabel, parseOverlayStyle } from './over
 import { snapshotProfile } from './profileSnapshot.js'
 import ReportsPage from './ReportsPage.jsx'
 import { saveCharacterizationReport } from './saveReport.js'
+import SelectedElementDetail from './SelectedElementDetail.jsx'
 import { supabase } from './supabaseClient.js'
 import './App.css'
 
@@ -279,9 +280,9 @@ export default function App() {
         provenance: analysisResult.provenance,
       })
       setSavedReportKey(currentReportKey)
-      setSaveNotice({ type: 'success', text: 'Report saved to your account.' })
+      setSaveNotice({ type: 'success', text: 'Project saved to your account.' })
     } catch (error) {
-      setSaveNotice({ type: 'error', text: `Could not save report: ${error.message || 'Please try again.'}` })
+      setSaveNotice({ type: 'error', text: `Could not save project: ${error.message || 'Please try again.'}` })
     } finally {
       setSavePending(false)
     }
@@ -365,7 +366,7 @@ export default function App() {
         <span className="toolbar-divider" />
         <a className={`tool-button ${!overlayUrl || overlayLoading ? 'disabled' : ''}`} href={overlayUrl || undefined} download={analysisJob ? `usaf-analysis-${analysisJob.id}-overlay.png` : undefined} aria-disabled={!overlayUrl || overlayLoading} onClick={(event) => { if (!overlayUrl || overlayLoading) event.preventDefault() }}>Export overlay</a>
         <button className="tool-button" type="button" onClick={downloadResults} disabled={!analysisResult}>Export JSON</button>
-        {session?.user && <button className="tool-button account-sign-up" type="button" onClick={saveReport} title={!runProfile ? 'Select a microscope profile and analyze an image first' : undefined} disabled={!done || !runProfile || !overlayUrl || overlayLoading || savePending || savedReportKey === currentReportKey}>{savePending ? 'Saving…' : savedReportKey === currentReportKey ? 'Saved' : 'Save report'}</button>}
+        {session?.user && <button className="tool-button account-sign-up" type="button" onClick={saveReport} title={!runProfile ? 'Select a microscope profile and analyze an image first' : undefined} disabled={!done || !runProfile || !overlayUrl || overlayLoading || savePending || savedReportKey === currentReportKey}>{savePending ? 'Saving…' : savedReportKey === currentReportKey ? 'Saved' : 'Save project'}</button>}
         <div className="toolbar-spacer" />
         <div className="segmented" aria-label="Image view">
           <button type="button" className={view === 'overlay' && done ? 'active' : ''} onClick={() => setView('overlay')} disabled={!overlayUrl}>Overlay</button>
@@ -375,7 +376,7 @@ export default function App() {
           <button type="button" className={zoom === 'fit' ? 'active' : ''} onClick={() => setZoom('fit')} disabled={!selectedFile}>Fit</button>
           <button type="button" className={zoom === 'actual' ? 'active' : ''} onClick={() => setZoom('actual')} disabled={!selectedFile}>1:1</button>
         </div>
-        {session?.user && <a className="tool-button" href="#/reports">My reports</a>}
+        {session?.user && <a className="tool-button" href="#/reports">My projects</a>}
         <AccountControls session={session} sessionLoading={sessionLoading} signOutDisabled={savePending} />
       </header>
 
@@ -446,6 +447,7 @@ export default function App() {
               </div>
             )}
           </section>
+          {analysisResult?.elements?.length > 0 && <section className="panel-section"><SelectedElementDetail elements={analysisResult.elements} best={best} /></section>}
           {analysisResult?.elements?.length > 0 && <section className="panel-section"><ContrastCharts elements={analysisResult.elements} /></section>}
           {analysisResult && <section className="json-section"><div className="json-heading"><button type="button" onClick={() => setJsonOpen(!jsonOpen)} aria-expanded={jsonOpen}><span className={jsonOpen ? 'chevron open' : 'chevron'}>▸</span> Raw JSON</button><button type="button" className="copy-button" onClick={copyResults}>{copied ? 'Copied' : 'Copy'}</button></div>{jsonOpen && <pre>{JSON.stringify(analysisResult, null, 2)}</pre>}</section>}
         </aside>

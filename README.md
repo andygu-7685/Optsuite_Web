@@ -71,6 +71,7 @@ Analyze again.
 
 The standalone `backend/usaf_registration/export_model.py` script is retained for
 manual ONNX exports. It is not part of the frontend build or startup flow.
+
 With the Python venv above activated, run:
 
 ```bash
@@ -85,6 +86,20 @@ python backend/usaf_registration/export_model.py --model backend/usaf_registrati
 
 Other options: `--imgsz` (default 640), `--opset` (default 17), `--out`, and
 `--no-simplify`.
+
+### Project transfer
+
+In **My projects**, select a saved analysis and choose **Export project**. The
+downloaded `.optsuite.json` file is a portable, versioned project (`format:
+"optsuite.project"`, `version: 1`). It contains the complete analysis result,
+measurements, profile snapshot, provenance, original image, and overlay image.
+Images are embedded as base64 so one file is enough to transfer the project.
+
+Choose **Import project** in **My projects** to restore that file to the signed-in
+account. Import creates a new project ID, preserves the analysis date and data,
+and reconnects a matching microscope profile or creates one from the snapshot.
+The original export remains intact; importing the same file again creates
+another saved project. Project files can be up to 150 MB.
 
 ## Run the container stack
 

@@ -5,6 +5,11 @@
 .reports-sidebar-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 16px 14px 12px; border-bottom: 1px solid #e0e0db; }
 .reports-sidebar-heading h1 { margin: 0; font-size: 14px; font-weight: 600; }
 .reports-sidebar-heading span { color: #74747c; font-size: 12px; }
+.reports-import-actions { padding: 10px 12px 0; }
+.reports-import-actions .tool-button { width: 100%; justify-content: center; cursor: pointer; }
+.reports-import-actions .tool-button:disabled { opacity: .6; cursor: default; }
+.reports-transfer-notice { margin: 10px 12px 0; padding: 8px; border: 1px solid #b9d9c6; border-radius: 3px; background: #f0fbf3; color: #286347; font-size: 12px; line-height: 1.4; }
+.reports-transfer-notice.error { border-color: #e2b5b5; background: #fff0f0; color: #a52e35; }
 .reports-filter { margin: 8px 12px; padding: 6px; border: 1px solid #c9c9c3; border-radius: 3px; background: #fff; color: #1c1c21; font: inherit; }
 .reports-list { display: grid; align-content: start; padding: 6px; }
 .reports-list-item { display: grid; gap: 3px; width: 100%; padding: 10px 9px; border: 1px solid transparent; border-radius: 3px; background: transparent; color: #1c1c21; text-align: left; cursor: pointer; }
@@ -32,6 +37,7 @@
 .reports-data { min-width: 0; overflow: auto; padding: 16px; border-left: 1px solid #d4d4cf; background: #f6f6f4; }
 .reports-data h3 { margin: 0 0 8px; color: #5d5d66; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
 .reports-data .contrast-charts { margin-bottom: 24px; }
+.reports-data .selected-element { margin-bottom: 24px; }
 .reports-facts { margin: 0 0 24px; border: 1px solid #d4d4cf; border-radius: 3px; background: #fff; }
 .reports-facts div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 8px; border-bottom: 1px solid #ecece8; }
 .reports-facts div:last-child { border-bottom: 0; }
