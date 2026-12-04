@@ -69,6 +69,13 @@ orientation detection enabled; **Yes** and **No** use the selected orientation
 throughout scoring. Changing this setting after an analysis requires running
 Analyze again.
 
+To recover an OptiSuite account, choose **Sign in → Forgot password?**. Signed-in
+users can choose **Password** to change it. In Supabase **Authentication → URL
+Configuration**, add `http://localhost:5173/?recover=1` to the allowed redirect
+URLs for local development, plus the equivalent URL for each deployed site.
+The project URL in `frontend/.env` must be reachable for reset emails and
+password changes to work.
+
 The standalone `backend/usaf_registration/export_model.py` script is retained for
 manual ONNX exports. It is not part of the frontend build or startup flow.
 

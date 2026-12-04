@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { getAnalysis, getOverlayObjectUrl, uploadAnalysis } from './api.js'
 import AccountControls from './AccountControls.jsx'
 import ContrastCharts from './ContrastCharts.jsx'
+import { ChevronRightIcon, CloseIcon } from './Icons.jsx'
 import LandingPage from './LandingPage.jsx'
 import MicroscopeProfiles from './MicroscopeProfiles.jsx'
 import { customOverlayStyle, overlayStyleLabel, parseOverlayStyle } from './overlayStyle.js'
@@ -9,10 +10,12 @@ import { snapshotProfile } from './profileSnapshot.js'
 import ReportsPage from './ReportsPage.jsx'
 import { saveCharacterizationReport } from './saveReport.js'
 import SelectedElementDetail from './SelectedElementDetail.jsx'
+import ThemeToggle from './ThemeToggle.jsx'
 import { supabase } from './supabaseClient.js'
 import './App.css'
 
 function pageFromHash() {
+  if (new URLSearchParams(window.location.search).get('recover') === '1') return 'workspace'
   if (window.location.hash === '#/reports') return 'reports'
   if (window.location.hash === '#/analysis') return 'workspace'
   return 'landing'
@@ -67,18 +70,25 @@ export default function App() {
   const currentReportKey = session?.user && analysisJob ? `${session.user.id}:${analysisJob.id}:${overlayStyle}` : null
   const selectedStyle = parseOverlayStyle(overlayStyle)
   const statusText = errorMessage || {
-    idle: 'Ready — open an image to begin',
-    ready: 'Image loaded — press Analyze',
-    uploading: 'Uploading image…',
-    queued: 'Waiting in queue…',
-    running: 'Analyzing image…',
-    done: 'Analysis complete',
-    error: 'Analysis failed',
+    idle: 'Ready',
+    ready: 'Image loaded',
+    uploading: 'Uploading…',
+    queued: 'Queued',
+    running: 'Analyzing…',
+    done: 'Complete',
+    error: 'Failed',
   }[phase]
 
   useEffect(() => {
     if (!supabase) return
-    const { data } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        const url = new URL(window.location.href)
+        url.searchParams.set('recover', '1')
+        url.hash = '#/analysis'
+        window.history.replaceState(window.history.state, '', url)
+        setPage('workspace')
+      }
       if (nextSession?.user?.id !== sessionUserIdRef.current) {
         setSelectedProfile(null)
         setRunProfile(null)
@@ -328,13 +338,11 @@ export default function App() {
     }
   }
 
-  const currentStep = !selectedFile ? 0 : done ? 3 : busy ? 2 : 1
-  const steps = ['Open an image', 'Set image options', 'Analyze and export']
   const best = analysisResult?.best
   const resultRows = best ? [
+    ['lp/mm', Number(best.lp_per_mm).toFixed(3)],
     ['Group', best.group],
     ['Element', best.element],
-    ['lp/mm', Number(best.lp_per_mm).toFixed(3)],
     ['Resolution', formatResolution(best.resolution_mm)],
     ['Image', analysisResult.image ? `${analysisResult.image.width} × ${analysisResult.image.height}` : imageDimensions],
   ] : []
@@ -362,7 +370,7 @@ export default function App() {
         <a className="brand" href="#/">OptiSuite Web</a>
         <span className="toolbar-divider" />
         <button className="tool-button" type="button" onClick={() => fileInputRef.current?.click()} disabled={busy || savePending} title="Ctrl+O">Open image…</button>
-        <button className="tool-button primary" type="button" onClick={submitImage} disabled={!selectedFile || busy || savePending} title="Ctrl+Enter"><span className="play-icon" />{busy ? 'Analyzing…' : done ? 'Re-analyze' : 'Analyze'}</button>
+        <button className="tool-button primary" type="button" onClick={submitImage} disabled={!selectedFile || busy || savePending} title="Ctrl+Enter">{busy ? 'Analyzing…' : done ? 'Re-analyze' : 'Analyze'}</button>
         <span className="toolbar-divider" />
         <a className={`tool-button ${!overlayUrl || overlayLoading ? 'disabled' : ''}`} href={overlayUrl || undefined} download={analysisJob ? `usaf-analysis-${analysisJob.id}-overlay.png` : undefined} aria-disabled={!overlayUrl || overlayLoading} onClick={(event) => { if (!overlayUrl || overlayLoading) event.preventDefault() }}>Export overlay</a>
         <button className="tool-button" type="button" onClick={downloadResults} disabled={!analysisResult}>Export JSON</button>
@@ -376,23 +384,13 @@ export default function App() {
           <button type="button" className={zoom === 'fit' ? 'active' : ''} onClick={() => setZoom('fit')} disabled={!selectedFile}>Fit</button>
           <button type="button" className={zoom === 'actual' ? 'active' : ''} onClick={() => setZoom('actual')} disabled={!selectedFile}>1:1</button>
         </div>
-        {session?.user && <a className="tool-button" href="#/reports">My projects</a>}
+        {session?.user && <a className="tool-button" href="#/reports">Your projects</a>}
+        <ThemeToggle />
         <AccountControls session={session} sessionLoading={sessionLoading} signOutDisabled={savePending} />
       </header>
 
       <div className="workspace-body">
         <aside className="side-panel left-panel">
-          <section className="panel-section workflow-section">
-            <h2>Workflow</h2>
-            <ol className="workflow-list">
-              {steps.map((step, index) => (
-                <li className={index === currentStep ? 'current' : index < currentStep ? 'complete' : ''} key={step}>
-                  <span className="step-mark">{index < currentStep ? '✓' : index + 1}</span>
-                  <span>{step}</span>
-                </li>
-              ))}
-            </ol>
-          </section>
           <MicroscopeProfiles key={session?.user?.id || 'anonymous'} userId={session?.user?.id} selectedProfile={selectedProfile} onSelect={selectProfile} disabled={busy || savePending || done} />
           <section className="panel-section input-section">
             <h2>Input</h2>
@@ -403,12 +401,12 @@ export default function App() {
                 <dt>Type</dt><dd>{(selectedFile.type.split('/')[1] || 'Image').toUpperCase()}</dd>
                 <dt>Pixels</dt><dd>{imageDimensions || '—'}</dd>
               </dl>
-            ) : <p className="muted">No image loaded</p>}
+            ) : <p className="muted">No image</p>}
           </section>
           <section className="panel-section flip-section">
-            <h2>Image flipped?</h2>
-            <div className="flip-options" role="radiogroup" aria-label="Image flipped">
-              {[['auto', 'Auto'], ['yes', 'Yes'], ['no', 'No']].map(([value, label]) => (
+            <h2>Orientation</h2>
+            <div className="flip-options" role="radiogroup" aria-label="Image orientation">
+              {[['auto', 'Auto'], ['yes', 'Flipped'], ['no', 'Normal']].map(([value, label]) => (
                 <button key={value} type="button" role="radio" aria-checked={flipSetting === value} className={flipSetting === value ? 'selected' : ''} onClick={() => changeFlipSetting(value)} disabled={busy || savePending}>
                   {label}
                 </button>
@@ -416,7 +414,7 @@ export default function App() {
             </div>
           </section>
           <section className="panel-section style-section">
-            <h2>Overlay scanlines</h2>
+            <h2>Overlay</h2>
             <div className="overlay-controls">
               <label>Color <input type="color" value={selectedStyle.color} onChange={(event) => changeOverlayStyle(customOverlayStyle(event.target.value, selectedStyle.width))} disabled={savePending} /></label>
               <label>Width (px) <input type="number" min="1" max="20" step="1" value={widthInput?.style === overlayStyle ? widthInput.value : String(selectedStyle.width)} onChange={(event) => { const value = event.target.value; setWidthInput({ style: overlayStyle, value }); const width = Number(value); if (value !== '' && Number.isInteger(width) && width >= 1 && width <= 20) changeOverlayStyle(customOverlayStyle(selectedStyle.color, width)) }} onBlur={() => setWidthInput(null)} disabled={savePending} /></label>
@@ -428,9 +426,8 @@ export default function App() {
           <input ref={fileInputRef} className="visually-hidden" type="file" accept="image/*" onChange={(event) => { loadFile(event.target.files?.[0]); event.target.value = '' }} />
           {!selectedFile ? (
             <button className="drop-zone" type="button" onClick={() => fileInputRef.current?.click()}>
-              <strong>{dragging ? 'Release to open' : 'Drop an image here or click to browse'}</strong>
-              <span>PNG, TIFF or JPG with a USAF 1951 target in frame</span>
-              <span className="shortcut">or press <kbd>Ctrl</kbd> <kbd>O</kbd></span>
+              <strong>{dragging ? 'Release to open' : 'Drop an image or click to browse'}</strong>
+              <span><kbd>Ctrl</kbd> <kbd>O</kbd></span>
             </button>
           ) : <img className={`viewer-image ${zoom === 'fit' ? 'fit' : 'actual'}`} src={shownImage} alt={view === 'overlay' && overlayUrl ? 'USAF group and element overlay' : 'Selected microscope image'} />}
           {busy && <div className="viewer-progress" />}
@@ -440,21 +437,20 @@ export default function App() {
         <aside className="side-panel right-panel">
           <section className="panel-section results-section">
             <h2>Results</h2>
-            {!best ? <p className="muted">{busy ? 'Analyzing…' : selectedFile ? 'Press Analyze to measure this image.' : 'No results yet.'}</p> : (
+            {!best ? <p className="muted">{busy ? 'Analyzing…' : 'No results'}</p> : (
               <div className="results-content">
-                <div className="power-card"><span>Resolving power</span><div><strong>{Number(best.lp_per_mm).toFixed(2)}</strong><span>lp/mm</span></div></div>
-                <dl className="result-table">{resultRows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd title={String(value)}>{value}</dd></div>)}</dl>
+                <dl className="result-table">{resultRows.map(([label, value], index) => <div className={index === 0 ? 'primary-row' : undefined} key={label}><dt>{label}</dt><dd title={String(value)}>{value}</dd></div>)}</dl>
               </div>
             )}
           </section>
           {analysisResult?.elements?.length > 0 && <section className="panel-section"><SelectedElementDetail elements={analysisResult.elements} best={best} /></section>}
           {analysisResult?.elements?.length > 0 && <section className="panel-section"><ContrastCharts elements={analysisResult.elements} /></section>}
-          {analysisResult && <section className="json-section"><div className="json-heading"><button type="button" onClick={() => setJsonOpen(!jsonOpen)} aria-expanded={jsonOpen}><span className={jsonOpen ? 'chevron open' : 'chevron'}>▸</span> Raw JSON</button><button type="button" className="copy-button" onClick={copyResults}>{copied ? 'Copied' : 'Copy'}</button></div>{jsonOpen && <pre>{JSON.stringify(analysisResult, null, 2)}</pre>}</section>}
+          {analysisResult && <section className="json-section"><div className="json-heading"><button type="button" onClick={() => setJsonOpen(!jsonOpen)} aria-expanded={jsonOpen}><ChevronRightIcon open={jsonOpen} />Raw JSON</button><button type="button" className="copy-button" onClick={copyResults}>{copied ? 'Copied' : 'Copy'}</button></div>{jsonOpen && <pre>{JSON.stringify(analysisResult, null, 2)}</pre>}</section>}
         </aside>
       </div>
 
       <footer className="status-bar"><span className={`status-dot ${busy ? 'busy' : done ? 'done' : selectedFile ? 'ready' : ''}`} /><span className="status-message" title={statusText}>{statusText}</span><span className="status-spacer" />{runProfile && <span>Run: {runProfile.name}</span>}<span>Overlay: {overlayStyleLabel(overlayStyle)}</span>{imageDimensions && <span>{imageDimensions} px</span>}</footer>
-      {saveNotice && <div className={`save-notice ${saveNotice.type}`} role={saveNotice.type === 'error' ? 'alert' : 'status'}>{saveNotice.text}<button type="button" aria-label="Dismiss save message" onClick={() => setSaveNotice(null)}>×</button></div>}
+      {saveNotice && <div className={`save-notice ${saveNotice.type}`} role={saveNotice.type === 'error' ? 'alert' : 'status'}>{saveNotice.text}<button type="button" aria-label="Dismiss save message" onClick={() => setSaveNotice(null)}><CloseIcon /></button></div>}
     </main>
   )
 }

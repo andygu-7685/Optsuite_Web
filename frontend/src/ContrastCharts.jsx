@@ -3,7 +3,6 @@ import './ContrastCharts.css'
 const WIDTH = 320
 const HEIGHT = 184
 const PLOT = { left: 38, right: 12, top: 15, bottom: 43 }
-const COLORS = { combined: '#6d3ff0', vertical: '#087f8c', horizontal: '#d06a22' }
 
 function finiteNumber(value) {
   if (value === null || value === undefined || value === '') return null
@@ -43,8 +42,8 @@ function ScoreChart({ title, rows, series, maxScore, selectedFrequency }) {
       {series.map(({ key, label }) => {
         const points = rows.filter((row) => row[key] !== null)
         return <g key={key}>
-          {points.length > 1 && <polyline className="contrast-line" stroke={COLORS[key]} points={points.map((row) => `${x(row.frequency)},${y(row[key])}`).join(' ')} />}
-          {points.map((row) => <circle key={`${row.group}-${row.element}`} cx={x(row.frequency)} cy={y(row[key])} r={row.selected ? 4.2 : 2.7} fill={COLORS[key]} stroke={row.selected ? '#1c1c21' : '#fff'} strokeWidth={row.selected ? 1.2 : 0.8}>
+          {points.length > 1 && <polyline className={`contrast-line series-${key}`} points={points.map((row) => `${x(row.frequency)},${y(row[key])}`).join(' ')} />}
+          {points.map((row) => <circle key={`${row.group}-${row.element}`} cx={x(row.frequency)} cy={y(row[key])} r={row.selected ? 4.2 : 2.7} className={row.selected ? `contrast-dot selected series-${key}` : `contrast-dot series-${key}`}>
             <title>{`G${row.group} E${row.element} · ${formatTick(row.frequency)} lp/mm · ${label}: ${row[key].toFixed(3)}${row.selected ? ' · selected' : ''}`}</title>
           </circle>)}
         </g>
@@ -52,7 +51,7 @@ function ScoreChart({ title, rows, series, maxScore, selectedFrequency }) {
       {ticks.map((tick, index) => <text key={index} className="contrast-tick" x={x(tick)} y={HEIGHT - 25} textAnchor={index === 0 && logSpan ? 'start' : index === 2 ? 'end' : 'middle'}>{formatTick(tick)}</text>)}
       <text className="contrast-axis-label" x={WIDTH / 2} y={HEIGHT - 6} textAnchor="middle">Spatial frequency (lp/mm{logSpan ? ', log scale' : ''})</text>
     </svg>
-    <div className="contrast-legend">{series.map(({ key, label }) => <span key={key}><i style={{ background: COLORS[key] }} />{label}</span>)}{selectedFrequency && <span className="contrast-legend-selected">Dashed: selected element</span>}</div>
+    <div className="contrast-legend">{series.map(({ key, label }) => <span key={key}><i className={`swatch-${key}`} />{label}</span>)}{selectedFrequency && <span className="contrast-legend-selected">Dashed: selected element</span>}</div>
   </figure>
 }
 

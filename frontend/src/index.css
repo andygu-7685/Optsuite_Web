@@ -1,9 +1,116 @@
+:root {
+  --canvas: #eef0f2;
+  --panel: #f7f8f9;
+  --surface: #ffffff;
+  --surface-inset: #e8eaed;
+  --control: #ffffff;
+  --control-hover: #eef1f4;
+
+  --border: #d6dadf;
+  --border-soft: #e7eaee;
+  --border-strong: #c4cad1;
+
+  --text: #15181c;
+  --text-2: #5b636d;
+  --text-3: #868e99;
+
+  --accent: #16559a;
+  --accent-hover: #11487f;
+  --accent-fg: #ffffff;
+  --accent-text: #11487f;
+  --accent-bg: #e7eff7;
+  --accent-ring: rgba(22, 85, 154, .22);
+
+  --danger: #a3302f;
+  --danger-bg: #fdf0ef;
+  --danger-border: #e4bcba;
+  --success: #1a7f4b;
+  --success-bg: #eef7f1;
+  --success-border: #bcdcc8;
+  --warn: #9a6a06;
+
+  --viewer: #16181b;
+  --viewer-text: #e8eaec;
+  --viewer-text-2: #9aa1aa;
+  --viewer-border: #32363d;
+
+  --data-1: #16559a;
+  --data-2: #0f7a6e;
+  --data-3: #b4601c;
+  --grid: #e7eaee;
+
+  --shadow-dialog: 0 12px 32px rgba(21, 24, 28, .18);
+
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --fs-lg: 15px;
+  --fs-xl: 20px;
+
+  --radius: 3px;
+  --radius-lg: 6px;
+
+  --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --canvas: #15171a;
+  --panel: #212429;
+  --surface: #191c20;
+  --surface-inset: #15171a;
+  --control: #2a2e34;
+  --control-hover: #343941;
+
+  --border: #3d424a;
+  --border-soft: #2c3037;
+  --border-strong: #4a515a;
+
+  --text: #e6e8ea;
+  --text-2: #9aa1aa;
+  --text-3: #7b828b;
+
+  --accent: #6fa8dc;
+  --accent-hover: #87b8e4;
+  --accent-fg: #0d0f11;
+  --accent-text: #a9cdf0;
+  --accent-bg: #2c3b4b;
+  --accent-ring: rgba(111, 168, 220, .3);
+
+  --danger: #e98d8b;
+  --danger-bg: #33201f;
+  --danger-border: #603634;
+  --success: #5bb98c;
+  --success-bg: #1b2b24;
+  --success-border: #2d5340;
+  --warn: #d99a2b;
+
+  --viewer: #0d0f11;
+  --viewer-text: #e6e8ea;
+  --viewer-text-2: #9aa1aa;
+  --viewer-border: #32363d;
+
+  --data-1: #6fa8dc;
+  --data-2: #4fc3a1;
+  --data-3: #d99a2b;
+  --grid: #2c3037;
+
+  --shadow-dialog: 0 12px 32px rgba(0, 0, 0, .5);
+
+  color-scheme: dark;
+}
+
 * { box-sizing: border-box; }
 html, body, #root { width: 100%; height: 100%; margin: 0; }
 body {
-  color: #1c1c21;
-  background: #ececea;
-  font-family: 'IBM Plex Sans', system-ui, sans-serif;
+  color: var(--text);
+  background: var(--canvas);
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
 button { font: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.icon { display: block; flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+

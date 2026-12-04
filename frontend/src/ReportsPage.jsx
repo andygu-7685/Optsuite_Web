@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import AccountControls from './AccountControls.jsx'
+import { ArrowLeftIcon } from './Icons.jsx'
+import ThemeToggle from './ThemeToggle.jsx'
 import ContrastCharts from './ContrastCharts.jsx'
 import { overlayStyleLabel } from './overlayStyle.js'
 import { exportProject, importProject, MAX_PROJECT_FILE_SIZE, parseProject } from './projectTransfer.js'
@@ -343,13 +345,14 @@ export default function ReportsPage({ session, sessionLoading }) {
     <header className="toolbar reports-toolbar">
       <div className="brand">OptiSuite Web</div>
       <span className="toolbar-divider" />
-      <a className="tool-button" href="#/analysis">← Workspace</a>
-      <strong className="reports-toolbar-title">My projects</strong>
+      <a className="tool-button" href="#/analysis"><ArrowLeftIcon />Workspace</a>
+      <span className="reports-toolbar-title">Your projects</span>
       <div className="toolbar-spacer" />
+      <ThemeToggle />
       <AccountControls session={session} sessionLoading={sessionLoading} />
     </header>
     {sessionLoading ? <div className="reports-centered">Loading account…</div> : userId ? (
       <ReportsContent key={userId} userId={userId} />
-    ) : <div className="reports-centered"><h1>My projects</h1><p>Sign in to view your saved projects.</p></div>}
+    ) : <div className="reports-centered"><h1>Your projects</h1><p>Sign in to view your saved projects.</p></div>}
   </div>
 }
