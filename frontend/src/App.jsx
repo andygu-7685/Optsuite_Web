@@ -10,12 +10,14 @@ import { snapshotProfile } from './profileSnapshot.js'
 import ReportsPage from './ReportsPage.jsx'
 import { saveCharacterizationReport } from './saveReport.js'
 import SelectedElementDetail from './SelectedElementDetail.jsx'
+import SettingsPage from './SettingsPage.jsx'
 import ThemeToggle from './ThemeToggle.jsx'
 import { supabase } from './supabaseClient.js'
 import './App.css'
 
 function pageFromHash() {
   if (new URLSearchParams(window.location.search).get('recover') === '1') return 'workspace'
+  if (window.location.hash === '#/settings') return 'settings'
   if (window.location.hash === '#/reports') return 'reports'
   if (window.location.hash === '#/analysis') return 'workspace'
   return 'landing'
@@ -358,6 +360,10 @@ export default function App() {
 
   if (page === 'reports') {
     return <ReportsPage session={session} sessionLoading={sessionLoading} />
+  }
+
+  if (page === 'settings') {
+    return <SettingsPage session={session} sessionLoading={sessionLoading} />
   }
 
   if (page === 'landing') {

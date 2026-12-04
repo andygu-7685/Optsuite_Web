@@ -70,11 +70,27 @@ throughout scoring. Changing this setting after an analysis requires running
 Analyze again.
 
 To recover an OptiSuite account, choose **Sign in → Forgot password?**. Signed-in
-users can choose **Password** to change it. In Supabase **Authentication → URL
+users can open **Settings** to change their email or password and delete their
+account. In Supabase **Authentication → URL
 Configuration**, add `http://localhost:5173/?recover=1` to the allowed redirect
 URLs for local development, plus the equivalent URL for each deployed site.
 The project URL in `frontend/.env` must be reachable for reset emails and
 password changes to work.
+
+Account deletion uses the authenticated `delete-account` Supabase Edge Function
+in `supabase/functions/delete-account/`. Deploy it to the same Supabase project
+before using **Delete my account**:
+
+```bash
+supabase login
+supabase link --project-ref <your-project-ref>
+supabase functions deploy delete-account
+```
+
+The function checks the signed-in user's current password, removes their saved
+images through Storage, then deletes the Auth user. Supabase cascades the saved
+reports through their `user_id` foreign key. Do not put an admin key in the
+frontend environment file.
 
 The standalone `backend/usaf_registration/export_model.py` script is retained for
 manual ONNX exports. It is not part of the frontend build or startup flow.

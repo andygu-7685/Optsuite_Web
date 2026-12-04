@@ -8,7 +8,6 @@ export default function AccountControls({ session, sessionLoading, signOutDisabl
   const [mode, setMode] = useState(() => new URLSearchParams(window.location.search).get('recover') === '1' ? 'change-password' : null)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [currentPassword, setCurrentPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [isRecovery, setIsRecovery] = useState(new URLSearchParams(window.location.search).get('recover') === '1')
   const [pending, setPending] = useState(false)
@@ -69,7 +68,6 @@ export default function AccountControls({ session, sessionLoading, signOutDisabl
     setMode(modeToOpen)
     setEmail(modeToOpen === 'forgot-password' ? session?.user?.email || '' : '')
     setPassword('')
-    setCurrentPassword('')
     setConfirmPassword('')
     setMessage('')
     setError('')
@@ -95,12 +93,9 @@ export default function AccountControls({ session, sessionLoading, signOutDisabl
         return
       }
       if (mode === 'change-password') {
-        const changes = { password }
-        if (!isRecovery) changes.current_password = currentPassword
-        const { error: updateError } = await supabase.auth.updateUser(changes)
+        const { error: updateError } = await supabase.auth.updateUser({ password })
         if (updateError) throw updateError
         setPassword('')
-        setCurrentPassword('')
         setConfirmPassword('')
         clearRecoveryUrl()
         setIsRecovery(false)
@@ -146,7 +141,7 @@ export default function AccountControls({ session, sessionLoading, signOutDisabl
         {sessionLoading ? <span className="account-label">Loading account…</span> : session ? (
           <>
             <span className="account-email" title={session.user.email}>{session.user.email}</span>
-            <button className="tool-button" type="button" onClick={() => open('change-password')} disabled={pending}>Password</button>
+            <a className="tool-button" href="#/settings" aria-current={window.location.hash === '#/settings' ? 'page' : undefined}>Settings</a>
             <button className="tool-button" type="button" onClick={signOut} disabled={pending || signOutDisabled}>Sign out</button>
           </>
         ) : (
@@ -174,7 +169,7 @@ export default function AccountControls({ session, sessionLoading, signOutDisabl
         }}>
           <button className="account-close" type="button" aria-label="Close account dialog" onClick={close} disabled={pending}><CloseIcon /></button>
           <h2 id="account-title">{{ 'sign-up': 'Create an account', 'sign-in': 'Sign in', 'forgot-password': 'Reset password', 'change-password': 'Choose a new password', 'password-updated': 'Password changed' }[mode]}</h2>
-          <p className="account-intro">{{ 'sign-up': 'Create an OptiSuite account with your email.', 'sign-in': 'Welcome back to OptiSuite.', 'forgot-password': 'Enter your account email and we’ll send a reset link.', 'change-password': isRecovery ? 'Set a new password for your account.' : 'Enter your current password and choose a new one.', 'password-updated': 'Your new password is ready to use.' }[mode]}</p>
+          <p className="account-intro">{{ 'sign-up': 'Create an OptiSuite account with your email.', 'sign-in': 'Welcome back to OptiSuite.', 'forgot-password': 'Enter your account email and we’ll send a reset link.', 'change-password': 'Set a new password for your account.', 'password-updated': 'Your new password is ready to use.' }[mode]}</p>
           {!supabase ? <p className="account-message error" role="alert">Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY to frontend/.env.local.</p> : (
             mode === 'password-updated' ? <><p className="account-message" role="status">Your password is updated.</p><button className="account-submit" type="button" onClick={close}>Done</button></> :
             mode === 'change-password' && !session ? <p className="account-message error" role="alert">{sessionLoading ? 'Opening your recovery link…' : 'This recovery link is invalid or expired. Request a new one.'}</p> :
@@ -182,10 +177,6 @@ export default function AccountControls({ session, sessionLoading, signOutDisabl
               {(mode === 'sign-in' || mode === 'sign-up' || mode === 'forgot-password') && <>
                 <label htmlFor="account-email">Email</label>
                 <input id="account-email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} disabled={pending} />
-              </>}
-              {mode === 'change-password' && !isRecovery && <>
-                <label htmlFor="account-current-password">Current password</label>
-                <input id="account-current-password" type="password" autoComplete="current-password" required value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} disabled={pending} />
               </>}
               {mode !== 'forgot-password' && <>
                 <label htmlFor="account-password">{mode === 'change-password' ? 'New password' : 'Password'}</label>
@@ -205,7 +196,6 @@ export default function AccountControls({ session, sessionLoading, signOutDisabl
             <button type="button" onClick={() => open(mode === 'sign-in' ? 'sign-up' : 'sign-in')} disabled={pending}>{mode === 'sign-in' ? 'Sign up' : 'Sign in'}</button>
           </p>}
           {mode === 'sign-in' && <p className="account-switch"><button type="button" onClick={() => open('forgot-password')} disabled={pending}>Forgot password?</button></p>}
-          {mode === 'change-password' && !isRecovery && <p className="account-switch"><button type="button" onClick={() => open('forgot-password')} disabled={pending}>Forgot your current password?</button></p>}
           {mode === 'change-password' && isRecovery && !session && !sessionLoading && <p className="account-switch"><button type="button" onClick={() => open('forgot-password')}>Request a new link</button></p>}
         </section>
       </div>}
