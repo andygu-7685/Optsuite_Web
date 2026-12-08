@@ -5,6 +5,12 @@ images to the FastAPI analysis service. Scoring returns a `(group, element)` pai
 The Python scorer, models, and reference images live in `backend/usaf_registration/`;
 the web app lives in `frontend/`.
 
+The independent matched-filter reader from Aharoni-Lab/OptiSuite is vendored in
+`backend/usaf_registration/matched_filter_reader/` at upstream commit
+`be92f12189fa1c00b6f4ee570a6772c0b458a8c3`. Its Python entry point is
+`analyze_image(image_path)` in that package. It is not yet selectable in the web
+app; see [the website integration plan](docs/matched-filter-website-plan.md).
+
 ## Quick start
 
 Windows (PowerShell), without GNU Make:
